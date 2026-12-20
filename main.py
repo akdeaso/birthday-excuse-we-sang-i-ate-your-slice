@@ -1,7 +1,9 @@
 """Entry for 'The Funniest One-Line Excuse for Forgetting a Birthday'.
 
-Writes one excuse line to $MAKEFUN_OUTPUT_DIR/entry.txt (falling back
-to /output/entry.txt, per the bounty rules). Standard library only.
+Validates the 105-character excuse line against the 1-200 character
+gate, then writes it plus exactly one trailing newline to
+$MAKEFUN_OUTPUT_DIR/entry.txt, falling back to /output/entry.txt when
+the variable is unset or empty. Standard library only.
 """
 import os
 import pathlib
@@ -12,14 +14,27 @@ LINE = (
 )
 
 
+def validate(line: str) -> None:
+    """Enforce the bounty gate explicitly before anything is written."""
+    if not line.strip():
+        raise ValueError("entry line must be non-empty")
+    if "\n" in line or "\r" in line:
+        raise ValueError("entry must be exactly one line")
+    if any(ord(c) < 32 for c in line):
+        raise ValueError("entry must not contain control characters")
+    if not 1 <= len(line) <= 200:
+        raise ValueError(
+            f"entry length {len(line)} is outside the 1-200 character gate"
+        )
+
+
 def main() -> None:
-    assert LINE.strip(), "line must be non-empty"
-    assert "\n" not in LINE and "\r" not in LINE, "line must be one line"
-    assert all(ord(c) >= 32 for c in LINE), "no control characters"
-    assert 1 <= len(LINE) <= 200, "bounty gate is 1-200 characters"
-    out_dir = pathlib.Path(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output"))
+    validate(LINE)
+    raw_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "").strip()
+    out_dir = pathlib.Path(raw_dir) if raw_dir else pathlib.Path("/output")
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "entry.txt").write_text(LINE + "\n", encoding="utf-8")
+    # Exactly one final newline; LINE itself never contains one.
+    (out_dir / "entry.txt").write_text(LINE.rstrip("\r\n") + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":
